@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nomura Quant Challenge Visual Dashboard</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+
+    <header class="hero">
+      <nav class="nav">
+        <a href="#overview">Overview</a>
+        <a href="#q2">Q2 Pricing</a>
+        <a href="#q3">Q3 Market Making</a>
+        <a href="#files">Files</a>
+      </nav>
+      <div class="eyebrow">Nomura Quant Challenge · Interactive Explanation</div>
+      <h1>From raw market data to pricing, risk, and market-making decisions.</h1>
+      <p>
+        This dashboard reads the generated Q2 and Q3 CSV outputs, visualises the
+        results, and explains the questions, assumptions, formulas, and solution
+        logic in plain English.
+      </p>
+      <div class="hero-actions">
+        <a class="button primary" href="#q2">Explore Q2</a>
+        <a class="button" href="#q3">Explore Q3</a>
+      </div>
+    </header>
+
+    <main>
+      <section id="overview" class="section">
+        <div class="section-heading">
+          <span>01</span>
+          <div>
+            <h2>What this project solves</h2>
+            <p>Two different quant workflows: interest-rate pricing and market-making analytics.</p>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <article class="panel">
+            <h3>Q2 · Pricing</h3>
+            <p>
+              The problem asks us to construct discount curves from cash and swap
+              market quotes, interpolate discount factors, price a new swap, compute
+              its par rate, and allocate sensitivity back to each calibrated market
+              quote.
+            </p>
+            <ul class="check-list">
+              <li>Cash curve: direct simple-interest discount factors.</li>
+              <li>Swap curve: bootstrap discount factors from par swap rates.</li>
+              <li>Interpolation: linear and averaged-quadratic on log discount factors.</li>
+              <li>Risk: derivative of swap PV with respect to each input quote.</li>
+            </ul>
+          </article>
+
+          <article class="panel">
+            <h3>Q3 · Market Making</h3>
+            <p>
+              The problem asks us to act as the liquidity provider: measure adverse
+              selection by client, estimate expected PnL, identify costly flow,
+              train an adversity model, choose externalisation thresholds, and design
+              a dynamic quote function under inventory pressure.
+            </p>
+            <ul class="check-list">
+              <li>Adversity: how often post-trade mid moves against the LP.</li>
+              <li>Profitability: expected LP PnL by client and horizon.</li>
+              <li>Prediction: supervised model for adverse trade probability.</li>
+              <li>Execution control: externalise risky trades and skew quotes for inventory.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="q2" class="section">
+        <div class="section-heading">
+          <span>02</span>
+          <div>
+            <h2>Q2 · Interest-rate curve construction and pricing</h2>
+            <p>Visual explanation of `Question2/q2_pricing.py` and `Question2/Output.csv`.</p>
+          </div>
+        </div>
+
+        <div class="explain-grid">
+          <article class="panel story">
+            <h3>The question</h3>
+            <p>
+              Given cash rates and par swap rates across maturities, build two curves:
+              one calibrated directly from cash instruments and one bootstrapped from
+              swaps. Then evaluate a new 25Y fixed-vs-floating swap with notional 100.
+            </p>
+            <div class="formula">
+              <strong>Discount factor</strong>
+              <span>DF(t) = 1 / (1 + r(t) · (t / 360))</span>
+            </div>
+            <div class="formula">
+              <strong>Forward rate</strong>
+              <span>F(t₁,t₂) = (DF(t₁) / DF(t₂) − 1) / DCF(t₂,t₁)</span>
+            </div>
+          </article>
+
+          <article class="panel story">
+            <h3>The solution</h3>
+            <p>
+              The script parses maturities, builds curves, interpolates discount factors
+              at t = <strong id="q2-query">—</strong> days, computes the new swap PV and
+              par rate under four curve/interpolation combinations, then reports 14 rows
+              of quote-level PV sensitivities.
+            </p>
+            <ol class="number-list">
+              <li>Convert maturities such as 1M, 5Y, 40Y into day counts.</li>
+              <li>Build cash and swap discount-factor nodes.</li>
+              <li>Interpolate using linear-log and averaged-quadratic-log methods.</li>
+              <li>Price float leg minus fixed leg from the fixed-rate payer view.</li>
+              <li>Chain-rule PV sensitivity back to input cash/swap quotes.</li>
+            </ol>
+          </article>
+        </div>
+
+        <div id="q2-summary" class="metric-grid"></div>
+
+        <div class="chart-grid">
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Market input quotes</h3>
+                <p>Cash and par swap rates supplied in `Input.csv`.</p>
+              </div>
+            </div>
+            <div id="q2-input-chart" class="chart"></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Q1 discount factor at query date</h3>
+                <p>The same date valued by four curve/interpolation choices.</p>
+              </div>
+            </div>
+            <div id="q2-df-chart" class="chart"></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Q2.1 PV and par rate</h3>
+                <p>PV is from the fixed-rate payer perspective; par rate is the fair fixed coupon.</p>
+              </div>
+            </div>
+            <div id="q2-pv-chart" class="chart"></div>
+            <div id="q2-par-chart" class="chart compact-chart"></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Q2.2 quote-level risk</h3>
+                <p>PV sensitivity to each calibrated cash or swap quote.</p>
+              </div>
+            </div>
+            <div id="q2-risk-chart" class="chart"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="q3" class="section">
+        <div class="section-heading">
+          <span>03</span>
+          <div>
+            <h2>Q3 · Market making and adverse selection</h2>
+            <p>Visual explanation of `Question3/market_making.py` and generated task results.</p>
+          </div>
+        </div>
+
+        <div class="explain-grid">
+          <article class="panel story">
+            <h3>The question</h3>
+            <p>
+              We are the liquidity provider. Each trade has a side, volume, trade price,
+              mid at execution, spread, and future mids at 5 to 30 seconds. The challenge
+              is to understand which client flow is benign or toxic and how to quote
+              intelligently.
+            </p>
+            <div class="formula">
+              <strong>LP trade PnL at horizon τ</strong>
+              <span>PnL(τ) = side · volume · (Mτ − trade price)</span>
+            </div>
+            <div class="formula">
+              <strong>Adverse trade</strong>
+              <span>A trade is adverse if PnL(τ) &lt; 0.</span>
+            </div>
+          </article>
+
+          <article class="panel story">
+            <h3>The solution</h3>
+            <p>
+              The workflow computes adversity rates, expected PnL, minimum spread
+              add-ons for costly clients, a supervised adverse-selection model,
+              externalisation thresholds, and a dynamic quoting function that responds
+              to inventory, volatility, predicted adversity, and end-of-day pressure.
+            </p>
+            <ol class="number-list">
+              <li>Measure realized LP PnL at 5s, 10s, …, 30s.</li>
+              <li>Average PnL across horizons for client profitability.</li>
+              <li>Train models chronologically to avoid look-ahead leakage.</li>
+              <li>Externalise trades with predicted adversity above θ.</li>
+              <li>Quote wider/skewed spreads when inventory or adverse flow rises.</li>
+            </ol>
+          </article>
+        </div>
+
+        <div id="q3-summary" class="metric-grid"></div>
+
+        <div class="chart-grid">
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Task 1 · Adversity profile</h3>
+                <p>Percent of trades where future mid movement hurt the LP.</p>
+              </div>
+            </div>
+            <div id="q3-adversity-chart" class="chart"></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Task 2 · Profitability by client</h3>
+                <p>Positive aggregate PnL means the LP earns from that client flow.</p>
+              </div>
+            </div>
+            <div id="q3-profit-chart" class="chart"></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Task 3 · Model quality</h3>
+                <p>Test-set metrics by adversity horizon.</p>
+              </div>
+            </div>
+            <div id="q3-model-chart" class="chart"></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="chart-title">
+              <div>
+                <h3>Task 4 · Externalisation thresholds</h3>
+                <p>Chosen θ values per client and horizon. Lower θ externalises more aggressively.</p>
+              </div>
+            </div>
+            <div id="q3-threshold-chart" class="chart"></div>
+          </article>
+
+          <article class="panel chart-panel wide">
+            <div class="chart-title">
+              <div>
+                <h3>Task 5 · Quoting backtest</h3>
+                <p>Daily and cumulative PnL from the dynamic quoting policy.</p>
+              </div>
+            </div>
+            <div id="q3-backtest-chart" class="chart"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="files" class="section">
+        <div class="section-heading">
+          <span>04</span>
+          <div>
+            <h2>How to run and inspect</h2>
+            <p>Everything is static and dependency-free.</p>
+          </div>
+        </div>
+        <div class="panel run-panel">
+          <p>From the repository root:</p>
+          <pre><code>python3 -m http.server 8080
+open http://localhost:8080/frontend/</code></pre>
+          <p>
+            The dashboard expects the generated CSV files to stay in `Question2/`
+            and `Question3/`. Re-run the Python scripts any time, refresh the page,
+            and the visuals update.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Built for interpretability: formulas, charts, and outputs are all tied back
+      to the generated challenge files.
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

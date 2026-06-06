@@ -1,0 +1,36 @@
+Nomura Quant Challenge - Question 3 Write-up
+
+Task 1: Adversity profiles
+
+Adversity was measured as the percentage of trades for which the liquidity provider's PnL was negative at each horizon tau in {5, 10, 15, 20, 25, 30}. The results show a clear ordering across clients. Client A has the lowest adversity profile, rising only from about 39.72% at tau=5 to 41.71% at tau=30. Clients B and C are moderately adverse. Clients D, E, and F become increasingly adverse as the horizon increases, with F reaching about 61.88% at tau=30. The main trend is that longer holding horizons amplify adverse selection for the weaker clients.
+
+Task 2: Profitability and spread recommendation
+
+Expected PnL was computed per client and per horizon, then averaged uniformly across horizons to obtain aggregate expected PnL. Clients A, B, C, and D have non-negative aggregate expected PnL and are classified as profitable. Clients E and F have negative aggregate expected PnL and are classified as costly. The minimum half-spread delta* is computed as max(0, -aggregate_pnl / expected_volume), giving zero for profitable clients, about 0.005358 for E, and about 0.019279 for F.
+
+Task 3: Adversity prediction model
+
+The model is a HistGradientBoostingClassifier trained separately for each horizon. Data is split chronologically into train, validation, and test sets to avoid look-ahead leakage. Feature vector ordering is:
+
+0. side
+1. log_volume
+2. trade_minus_mid_over_spread
+3. spread_bps
+4. hour
+5. day_of_week
+6. abs_price_improvement
+7. client label encoding
+
+The model choice is robust for tabular nonlinear data, requires limited preprocessing, and captures interactions between client identity, trade size, spread, timing, and price improvement. Test accuracy is around 0.55-0.58 across horizons. Recall improves at longer horizons, which is useful because adverse selection becomes more visible as tau increases.
+
+Task 4: Optimal externalization threshold
+
+For each client and horizon, the validation set is used to select theta in [0, 1] on a 0.01 grid. Trades with predicted adversity probability less than or equal to theta are internalized; the rest are externalized. The selected theta maximizes validation PnL and is then evaluated on the test set. Client-specific thresholds are used because adversity varies materially by client.
+
+Task 5: Dynamic quoting under inventory pressure
+
+The quote function returns bid and ask half-spreads as a function of inventory, realized volatility sigma, predicted adversity alpha, and intraday time fraction eta. The base spread scales with sigma. Inventory skews bid/ask asymmetrically, while high adverse-selection probability and end-of-day inventory pressure widen quotes. The backtest applies an exponential fill model and subtracts an inventory penalty. The submitted task5_results.csv contains daily PnL, ending inventory, and summary statistics.
+
+Implementation notes
+
+The Python file market_making.py exposes the named functions required by the prompt: adversity_profile, expected_pnl, predict_adversity, optimal_threshold, quote, and validate_quote. Running the script regenerates task1_results.csv through task5_results.csv from trade_data.csv.

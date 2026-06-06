@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pycache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# C/C++ build outputs
+*.o
+*.out
+*.exe
+Question2/q2_pricing
+
+# Generated contest outputs
+submission/
+*.zip
+Question2/Output_cpp.csv
+
+# Editor/local files
+.vscode/
+.idea/
+*.swp
+*.swo

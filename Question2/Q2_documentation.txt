@@ -1,0 +1,44 @@
+Nomura Quant Challenge - Question 2 Documentation
+
+Implementation overview
+
+The submitted implementation is a single C++17 source file, q2_pricing.cpp. It reads Input.csv, parses the market instruments and swap specification, builds discount curves from the cash and swap quotes, computes the requested interpolated discount factors, prices the target swap, computes par swap rates, and writes the 17 x 4 result grid to Output.csv.
+
+Core assumptions
+
+The implementation uses the day-count convention specified in the question: 1 week = 7 days, 1 month = 30 days, and 1 year = 360 days. Cash instruments are converted to discount factors using simple discounting. Swap instruments are treated as semi-annual fixed/floating instruments during curve bootstrapping, consistent with the problem statement.
+
+Curve construction
+
+Cash-curve node discount factors are computed directly as D(t) = 1 / (1 + r * t / 360). Swap-curve node discount factors are bootstrapped sequentially. For each swap maturity, all earlier fixed-leg cash flows are valued using known prior nodes or log-linear interpolation between already bootstrapped nodes. The terminal discount factor is solved from the par-swap condition:
+
+1 - D(T) = S * sum_i alpha_i D(t_i)
+
+where S is the quoted swap rate and alpha_i is the accrual fraction for the coupon interval.
+
+Interpolation
+
+Two interpolation methods are implemented:
+
+1. Log-linear interpolation, which linearly interpolates ln(D(t)) between adjacent curve nodes.
+2. Averaged quadratic interpolation, which blends local quadratic fits in log-discount space across neighboring nodes. This preserves positivity of discount factors because interpolation is performed on logarithms and exponentiated back to discount factors.
+
+Swap valuation and par rate
+
+The floating leg is valued as the telescoping sum N * (D(t_{i-1}) - D(t_i)). The fixed leg is valued as N * K * sum_i alpha_i D(t_i). The reported PV is floating leg minus fixed leg. The par rate is computed as floating-leg PV divided by the fixed-leg annuity.
+
+Risk methodology
+
+Risks are calculated by differentiating the PV with respect to the input market quotes through the discount-factor curve. The implementation applies the chain rule:
+
+dPV / dr_k = sum_j (dPV / dD_j) * (dD_j / dr_k)
+
+For cash curves, dD_j / dr_j is available in closed form. For swap curves, the bootstrap equations are differentiated sequentially, carrying node sensitivities forward as later swap nodes depend on earlier bootstrapped nodes. Interpolation sensitivities are also computed analytically: log-linear sensitivities are direct interpolation weights, and averaged-quadratic sensitivities use the quadratic basis weights in log-discount space.
+
+Design and robustness
+
+The solution is intentionally self-contained and uses only the C++ standard library. Parsing, schedule generation, curve construction, pricing, risk calculation, and CSV writing are separated into small functions. Invalid inputs produce exceptions with clear error messages. Numerical safeguards are used for degenerate quadratic fits and endpoint interpolation.
+
+Validation
+
+The C++ program was compiled with clang++ using C++17 and run against the provided Input.csv. It produced 17 rows and 4 columns in Output.csv, matching the required output shape.
